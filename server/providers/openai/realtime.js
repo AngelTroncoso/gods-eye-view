@@ -126,7 +126,8 @@ function createRealtimeTokenHandler({
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
-          'OpenAI-Safety-Identifier': 'gev-local-dev',
+          'OpenAI-Safety-Identifier':
+            process.env.VERCEL === '1' ? 'gev-vercel' : 'gev-local-dev',
         },
         body: JSON.stringify(sessionConfig),
       });

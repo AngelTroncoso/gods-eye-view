@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { promises as fsp } from 'node:fs';
+import { resolveCacheDir } from './common/cache-dir.js';
 
 import {
   isValidTileCoord as isValidTomTomTile,
@@ -42,7 +43,7 @@ import {
  */
 export function tomtomProxy() {
   const TILE_TTL_MS = 120_000;
-  const CACHE_DIR = path.join(process.cwd(), '.gev-cache', 'tomtom');
+  const CACHE_DIR = resolveCacheDir('tomtom');
   const BUDGET_PATH = path.join(CACHE_DIR, 'budget.json');
   // 200,000/month free tier / 31 days = 6,451. Rounded down for headroom.
   const DEFAULT_DAILY_BUDGET = 6000;

@@ -1,0 +1,13 @@
+.git
+.gev-cache
+.gev-logs
+.gstack
+docs/media
+output
+pinokio
+qa-shots
+screenshots
+3d-models
+.env
+.env.*
+!.env.example

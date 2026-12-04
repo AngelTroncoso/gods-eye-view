@@ -1,4 +1,5 @@
 import { defaultSourceRoot } from '../common/source-root.js';
+import { resolveLogDir } from '../common/cache-dir.js';
 import path from 'node:path';
 import { readRequestBody } from '../common/request.js';
 import { promises as fsp } from 'node:fs';
@@ -24,7 +25,7 @@ const REALTIME_DEBUG_LOG_MAX_FILE_BYTES = 32 * 1024 * 1024;
 const REALTIME_DEBUG_LOG_MAX_PER_MIN = 120;
 
 function createDebugLogHandler({ sourceRoot = defaultSourceRoot } = {}) {
-  const logDir = path.join(sourceRoot, '.gev-logs');
+  const logDir = resolveLogDir(sourceRoot);
   const logFile = path.join(logDir, 'realtime-conversations.jsonl');
   const allow = makeRateLimiter({
     windowMs: 60_000,

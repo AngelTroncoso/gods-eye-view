@@ -472,7 +472,7 @@ export function openSkyProxy() {
 
         let upstream = await fetch(
           'https://opensky-network.org/api/states/all?extended=1',
-          { headers },
+          { headers, signal: AbortSignal.timeout(15_000) },
         );
         // Auto-mode fallback: if OAuth was rejected, retry with Basic credentials
         if (
@@ -487,7 +487,7 @@ export function openSkyProxy() {
           };
           upstream = await fetch(
             'https://opensky-network.org/api/states/all?extended=1',
-            { headers: retryHeaders },
+            { headers: retryHeaders, signal: AbortSignal.timeout(15_000) },
           );
           usedMode = 'basic';
           reason = 'oauth_rejected_fallback_basic';

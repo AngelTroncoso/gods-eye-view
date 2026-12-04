@@ -24,11 +24,22 @@ export function makeOptInRateLimiter(envValue) {
 }
 
 /**
- * Client key for rate limiting. Uses the real socket peer address only — we do
- * NOT trust X-Forwarded-For (client-controlled; a rotating value would mint fresh
- * quota and grow the limiter map). This is a localhost dev proxy, so the socket
- * address is the real client.
+ * Client key for rate limiting. Local dev uses the socket peer address only (to
+ * prevent X-Forwarded-For spoofing). On Vercel, the edge network overwrites
+ * `x-vercel-forwarded-for` / `x-real-ip` from the real client connection, so
+ * reading them keeps per-visitor throttles working instead of collapsing every
+ * user onto one proxy IP bucket.
  */
 export function clientKey(req) {
+  if (process.env.VERCEL === '1') {
+    const forwarded = req.headers?.['x-vercel-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.trim()) {
+      return forwarded.split(',')[0].trim();
+    }
+    const realIp = req.headers?.['x-real-ip'];
+    if (typeof realIp === 'string' && realIp.trim()) {
+      return realIp.trim();
+    }
+  }
   return String(req.socket?.remoteAddress || 'local');
 }

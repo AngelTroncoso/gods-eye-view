@@ -24,7 +24,7 @@ _No place left behind._
 
 _“pretty cool”_ — [Brendan Eich](https://x.com/BrendanEich/status/2094592096401490266), creator of JavaScript and co-founder of Mozilla and Brave · Featured on **[Pinokio](https://pinokio.co/posts/01m1m4p9xxm3qw7dnnpj2wr93g)**
 
-⚡ **Start without API keys.** Install with [Pinokio](https://pinokio.co/apps/github-com-bilawalsidhu-gods-eye-view) or run locally from the terminal. Add optional keys inside the app. **[→ Quick Start](#-quick-start)**
+⚡ **Start without API keys.** Install with [Pinokio](https://pinokio.co/apps/github-com-bilawalsidhu-gods-eye-view), run locally from the terminal, or deploy directly to [Vercel](docs/VERCEL.md). Add optional keys inside the app or in Vercel Environment Variables. **[→ Quick Start](#-quick-start)**
 
 </div>
 
@@ -32,7 +32,7 @@ _“pretty cool”_ — [Brendan Eich](https://x.com/BrendanEich/status/20945920
 
 <div align="center">
 
-**[Quick Start](#-quick-start) · [First Five Minutes](#-the-first-five-minutes) · [Talk to It](#-talk-to-it) · [What's Live](#-whats-on-the-globe) · [Under the Hood](#-under-the-hood) · [Keys & Costs](#-api-keys) · [Contributing](CONTRIBUTING.md)**
+**[Quick Start](#-quick-start) · [Deploy to Vercel](docs/VERCEL.md) · [First Five Minutes](#-the-first-five-minutes) · [Talk to It](#-talk-to-it) · [What's Live](#-whats-on-the-globe) · [Under the Hood](#-under-the-hood) · [Keys & Costs](#-api-keys) · [Contributing](CONTRIBUTING.md)**
 
 </div>
 
@@ -119,7 +119,7 @@ Use **Node.js 24.x (24.14.0 or later) or 26.x**. The setup doctor warns about
 Node 25, which is end-of-life.
 
 ```bash
-git clone https://github.com/bilawalsidhu/gods-eye-view.git
+git clone https://github.com/AngelTroncoso/gods-eye-view.git
 cd gods-eye-view
 npm ci
 npm run doctor
@@ -140,6 +140,18 @@ See [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 **macOS shortcut:** `./scripts/dev-fresh.sh` clears the Vite cache and pulls any
 configured keys straight from the Keychain. It starts keyless too.
+
+### Path 3 — Deploy to Vercel (serverless)
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAngelTroncoso%2Fgods-eye-view)
+
+God's Eye View includes `vercel.json` and two lightweight serverless dispatchers (`api/dispatch.js` and `api/wind-dispatch.js`, compatible with Vercel Hobby & Pro) that serve the built Vite globe (`dist/`) alongside all data proxy routes, `/api/health`, ephemeral `/tmp` caching, and bounded AISStream bursts — while leaving local-only `Provider Settings` key writes disabled in production.
+
+```bash
+npx vercel --prod
+```
+
+Add any optional keys in **Vercel Project → Settings → Environment Variables** (remember to configure `GEV_RATELIMIT_*` + provider quotas and HTTP referrer restrictions before making a keyed deployment public, and redeploy after changing `GOOGLE_MAPS_API_KEY` or `CESIUM_ION_TOKEN`). Full guide in [docs/VERCEL.md](docs/VERCEL.md).
 
 ### Then power it up — in the app, not in a file
 
@@ -372,6 +384,15 @@ How the globe handles live data:
 - **No framework.** Vanilla JavaScript, **CesiumJS**, and **Vite** — plus **Google Photorealistic 3D Tiles** for the planet and the **OpenAI Realtime API** for voice. Fast to read, fast to hack on.
 
 ```
+api/
+├── dispatch.js             # Vercel main API function (excludes WASM wind & dev key setup)
+└── wind-dispatch.js        # Isolated Vercel API function for /api/wind (ecCodes WASM)
+server/
+├── providers/              # Node API proxies (OpenSky, AIS, FIRMS, CCTV, Wind, OpenAI, …)
+│   ├── common/             # Shared HTTP caps, Vercel/tmp cache paths & proxy-aware IP limits
+│   └── serverless-core.js  # Production data-provider assembly for serverless runtimes
+└── standalone/
+    └── vercel-adapter.js   # Connect-style dispatcher + /api/health endpoint
 src/
 ├── main.js                 # Bootstrap: Google 3D tiles, layer registration
 ├── ui.js                   # Runtime UI — panels, HUD, styles, control facade

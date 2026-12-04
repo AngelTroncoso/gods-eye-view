@@ -61,6 +61,72 @@ let _aisStreamTickTimer = null;
 let _aisNeedsRearm = false;
 /** @type {Function|null|undefined} `ws` constructor; null = unavailable, undefined = not yet probed. */
 let _aisWebSocketImpl;
+/** Serverless burst coordination (Vercel/ephemeral containers cannot hold persistent WS). */
+const SERVERLESS_BURST_TTL_MS = 45_000;
+const SERVERLESS_BURST_MAX_MS = 2_800;
+const SERVERLESS_BURST_SETTLE_MS = 900;
+const SERVERLESS_BURST_TARGET_ROWS = 250;
+let _lastServerlessBurstAt = 0;
+let _serverlessBurstPromise = null;
+let _lastServerlessFeedSnapshot = null;
+
+function isServerlessRuntime() {
+  return process.env.VERCEL === '1' || process.env.GEV_SERVERLESS === '1';
+}
+
+async function ensureServerlessAisBurst() {
+  if (!process.env.AISSTREAM_API_KEY) return;
+  const now = Date.now();
+  if (
+    now - _lastServerlessBurstAt < SERVERLESS_BURST_TTL_MS &&
+    aisStreamRows(1).length > 0
+  ) {
+    return;
+  }
+  if (_serverlessBurstPromise) return _serverlessBurstPromise;
+
+  _serverlessBurstPromise = (async () => {
+    const startedAt = Date.now();
+    let firstRowAt = 0;
+    ensureAisStreamConnection();
+    try {
+      while (Date.now() - startedAt < SERVERLESS_BURST_MAX_MS) {
+        const snapshot = aisStreamStatusSnapshot();
+        if (
+          snapshot.status === 'auth-failed' ||
+          snapshot.status === 'down' ||
+          snapshot.status === 'unsupported'
+        ) {
+          break;
+        }
+        const count = aisStreamRows(SERVERLESS_BURST_TARGET_ROWS).length;
+        if (count >= SERVERLESS_BURST_TARGET_ROWS) break;
+        if (count > 0 && firstRowAt === 0) firstRowAt = Date.now();
+        if (
+          firstRowAt > 0 &&
+          Date.now() - firstRowAt >= SERVERLESS_BURST_SETTLE_MS
+        ) {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 75));
+      }
+      const snapshot = aisStreamStatusSnapshot();
+      const hasRows = aisStreamRows(1).length > 0;
+      _lastServerlessFeedSnapshot =
+        hasRows && !['auth-failed', 'down'].includes(snapshot.status)
+          ? { ...snapshot, status: 'live', error: null }
+          : snapshot;
+      _lastServerlessBurstAt = Date.now();
+    } finally {
+      // Free AISStream's strict one-connection-per-key slot before serverless freeze.
+      disposeAisStream();
+    }
+  })().finally(() => {
+    _serverlessBurstPromise = null;
+  });
+
+  return _serverlessBurstPromise;
+}
 
 /**
  * Vite plugin: AISStream live vessel cache.
@@ -73,7 +139,10 @@ export function aisLiveProxy() {
   function install(middlewares) {
     middlewares.use('/api/ais-live', async (req, res) => {
       try {
-        ensureAisStreamConnection();
+        const serverless = isServerlessRuntime();
+        if (!serverless) {
+          ensureAisStreamConnection();
+        }
         const incoming = new URL(req.url || '', 'http://localhost');
 
         // Track sub-route MUST be handled before the rows snapshot — this
@@ -107,6 +176,10 @@ export function aisLiveProxy() {
           return;
         }
 
+        if (serverless) {
+          await ensureServerlessAisBurst();
+        }
+
         const maxRows = clampInt(
           incoming.searchParams.get('maxRows'),
           1,
@@ -115,7 +188,10 @@ export function aisLiveProxy() {
         );
         const rows = aisStreamRows(maxRows);
 
-        const feed = aisStreamStatusSnapshot();
+        const feed =
+          serverless && _lastServerlessFeedSnapshot
+            ? _lastServerlessFeedSnapshot
+            : aisStreamStatusSnapshot();
 
         res.statusCode = process.env.AISSTREAM_API_KEY ? 200 : 503;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -330,7 +406,7 @@ function aisStreamStatusSnapshot() {
  * open, and idempotent so a Vite in-process restart cannot stack intervals.
  */
 function startAisStreamWatchdogTick() {
-  if (_aisStreamTickTimer) return;
+  if (_aisStreamTickTimer || isServerlessRuntime()) return;
   _aisStreamTickTimer = setInterval(() => {
     try {
       ensureAisStreamConnection();

@@ -1,60 +1,16 @@
-import { openSkyProxy } from './aircraft/opensky.js';
-import { celestrakProxy, rocketLaunchesProxy } from './space.js';
-import { tomtomProxy } from './traffic.js';
-import { firmsProxy } from './firms.js';
-import { terrainHeightsProxy } from './terrain.js';
-import { adsbdbProxy } from './aircraft/enrichment.js';
-import { overpassProxy } from './overpass.js';
-import { militaryInstallationsProxy } from './military-installations.js';
-import { regionalBriefProxy } from './regional/briefing.js';
-import { geocodeProxy } from './regional/place.js';
-import { weatherEffectsProxy } from './regional/weather-effects.js';
-import { cctvProxy } from './cctv.js';
-import { defaultSourceRoot } from './common/source-root.js';
-import { radioBrowserProxy } from './radio.js';
-import { gbfsProxy } from './gbfs.js';
-import { localReceiversProxy } from './local-receivers.js';
-import { transitProxy } from './transit.js';
-import { adsbLolProxy } from './aircraft/adsb-lol.js';
-import { aisLiveProxy } from './vessels/ais-live.js';
-import { trackBackfillProxies } from './aircraft/tracks.js';
-import { openAiRealtimeProxy } from './openai.js';
-import { googlePlacesContextProxy } from './places.js';
+import { serverlessCoreProviderPlugins } from './serverless-core.js';
 import { keySetupEndpoint } from '../standalone/key-setup.js';
-import { weatherProxy } from './weather.js';
-import { cycloneProxy } from './cyclones.js';
 import { windProxy } from './wind.js';
 
 /** Construct the local provider plugins in their established order. */
 function localProviderPlugins() {
-  return [
-    openSkyProxy(),
-    celestrakProxy(),
-    tomtomProxy(),
-    firmsProxy(),
-    rocketLaunchesProxy(),
-    terrainHeightsProxy(),
-    adsbdbProxy(),
-    overpassProxy(),
-    militaryInstallationsProxy(),
-    regionalBriefProxy(),
-    geocodeProxy(),
-    weatherEffectsProxy(),
-    cctvProxy({ sourceRoot: defaultSourceRoot }),
-    radioBrowserProxy(),
-    gbfsProxy(),
-    localReceiversProxy(),
-    transitProxy(),
-    adsbLolProxy(),
-    aisLiveProxy(),
-    trackBackfillProxies(),
-    openAiRealtimeProxy(),
-    googlePlacesContextProxy(),
-    windProxy(),
-    weatherProxy(),
-    cycloneProxy(),
-    keySetupEndpoint(),
-  ];
+  const core = serverlessCoreProviderPlugins();
+  // Insert windProxy immediately after googlePlacesContextProxy (before weatherProxy)
+  // so local Vite plugin ordering stays identical to upstream.
+  const weatherIndex = core.findIndex((plugin) => plugin.name === 'weather');
+  core.splice(weatherIndex, 0, windProxy());
+  core.push(keySetupEndpoint());
+  return core;
 }
 
 export { localProviderPlugins };
