@@ -676,12 +676,18 @@ test('public transit documentation uses courtesy attribution and the approved gr
   assert.ok(
     readme.includes(
       'Nineteen layers and map sources. **Seventeen have a keyless path.**',
-    ),
+    ) ||
+      readme.includes(
+        'Diecinueve capas y fuentes de mapas. **Diecisiete tienen acceso sin clave.**',
+      ),
   );
   assert.ok(
     readme.includes(
       '**Sits on the real ground.** Entity heights are aligned to work with Google 3D tiles, so aircraft park on aprons and cameras stand on street corners instead of floating.',
-    ),
+    ) ||
+      readme.includes(
+        '**Alineado al terreno real.** Las alturas de las entidades están alineadas para trabajar con Google 3D Tiles, de modo que las aeronaves estacionan sobre plataformas y las cámaras se ubican en esquinas reales en lugar de flotar.',
+      ),
   );
   assert.doesNotMatch(
     readme,

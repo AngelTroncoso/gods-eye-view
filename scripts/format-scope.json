@@ -37,6 +37,7 @@
   "src/standalone/errors.js",
   "src/standalone/scene.js",
   "src/standalone/startupChrome.js",
+  "src/standalone/i18nEs.test.mjs",
   "src/standalone/startupChrome.test.mjs",
   "src/standalone/tools.js",
   "build/vite.js",

@@ -1,101 +1,78 @@
-# Security
+# Seguridad
 
-God's Eye View is a local-first client for **public** data. It is built for exploration, demos, and learning — not as a hardened production service. This document explains the security model so you can run it safely and report issues responsibly.
+God's Eye View es un cliente local-first (y desplegable de forma serverless) para datos **públicos**. Está diseñado para exploración, demostraciones y aprendizaje — no como un servicio de producción endurecido de grado militar. Este documento explica el modelo de seguridad para que puedas ejecutarlo de forma segura y reportar problemas de manera responsable.
 
-## Reporting a vulnerability
+## Reportar una vulnerabilidad
 
-Please report security issues **privately** — do not open a public issue for anything exploitable.
+Por favor reporta problemas de seguridad **de forma privada** — no abras un issue público para fallos explotables.
 
-- Use GitHub's [private vulnerability reporting](https://github.com/bilawalsidhu/gods-eye-view/security/advisories/new) (Security tab → "Report a vulnerability"), or
-- Reach the maintainer directly via the contact on the GitHub profile.
+- Usa el [reporte privado de vulnerabilidades de GitHub](https://github.com/bilawalsidhu/gods-eye-view/security/advisories/new) (pestaña Security → "Report a vulnerability"), o
+- Contacta directamente con los mantenedores mediante el enlace en su perfil de GitHub.
 
-Include repro steps and impact. We'll acknowledge, investigate, and credit you (if you'd like) once a fix ships.
+Incluye pasos de reproducción e impacto. Acusaremos recibo, investigaremos y te daremos crédito (si lo deseas) una vez publicada la corrección.
 
-## How secrets are handled
+## Cómo se gestionan los secretos
 
-The golden rule: **secret-bearing API keys stay on the server side.** The dev/preview server (middleware under `server/providers/`) brokers every request that needs a private credential, so the browser never receives one.
+La regla de oro: **las claves API con privilegios secretos permanecen en el servidor.** El servidor dev/preview y las funciones serverless (middlewares bajo `server/providers/`) intermedian toda petición que requiera credenciales privadas, de modo que el navegador nunca las recibe.
 
-| Key | Where it lives | How the browser uses it |
-|-----|----------------|--------------------------|
-| `OPENAI_API_KEY` | Server only | Browser fetches a short-lived **ephemeral** Realtime session token from `/api/realtime/token`; the real key never ships |
-| `AISSTREAM_API_KEY` | Server only | Server holds the AISStream websocket; browser polls the same-origin `/api/ais-live` cache |
-| OpenSky OAuth (`OPENSKY_CLIENT_ID/SECRET`) | Server only | Server mints + refreshes the token behind `/api/opensky` |
-| `GOOGLE_MAPS_SERVER_API_KEY` (optional, #33) | Server only | Server calls Places (`/api/google/nearby-places`, `/api/google/text-search`) and the Street View fallback with this key; falls back to `GOOGLE_MAPS_API_KEY` when unset |
+| Clave | Dónde vive | Cómo la usa el navegador |
+|-----|------------|--------------------------|
+| `OPENAI_API_KEY` | Solo servidor | El navegador obtiene un token **efímero** de sesión Realtime de corta duración en `/api/realtime/token`; la clave real jamás se envía |
+| `AISSTREAM_API_KEY` | Solo servidor | El servidor gestiona el WebSocket de AISStream; el navegador consulta la caché del mismo origen `/api/ais-live` |
+| OpenSky OAuth (`OPENSKY_CLIENT_ID/SECRET`) | Solo servidor | El servidor solicita y renueva el token tras `/api/opensky` |
+| `GOOGLE_MAPS_SERVER_API_KEY` (opcional, #33) | Solo servidor | El servidor invoca Places (`/api/google/nearby-places`, `/api/google/text-search`) y el respaldo de Street View con esta clave; recurre a `GOOGLE_MAPS_API_KEY` si no está definida |
 
-### Two deliberately client-side keys — restrict them
+### Dos claves deliberadamente en el cliente — restríngelas
 
-These are designed to be used directly in the browser (like a Mapbox public token). They are injected into the client bundle via Vite's `define`, so they **will** be visible in browser devtools. Scope and restrict them rather than trying to hide them:
+Estas están diseñadas para usarse directamente en el navegador (como un token público de Mapbox). Se inyectan en el bundle del cliente mediante `define` de Vite, por lo que **serán** visibles en las herramientas de desarrollo del navegador. Acótalas y restríngelas en lugar de intentar ocultarlas:
 
-1. **Google Maps API key** — loads Photorealistic 3D Tiles directly and powers GEV place search. **Restrict it** (HTTP referrer + API restriction to the required Google APIs) in the Google Cloud Console. An unrestricted key in a public deployment can be abused and billed to you.
-2. **Cesium ion token** (`CESIUM_ION_TOKEN`, optional — for ion-hosted Google Photorealistic 3D Tiles, Bing world imagery, and world terrain) — used as `Cesium.Ion.defaultAccessToken` client-side. Use a public **`assets:read`** token with **URL restrictions** for any hosted deployment. The Community plan has eligibility and usage limits; a public token is not a secret, but it can still consume the account's quota.
+1. **Clave API de Google Maps** — carga Photorealistic 3D Tiles directamente y alimenta la búsqueda de lugares en GEV. **Restríngela** (referrer HTTP + restricción de APIs únicamente a las APIs de Google requeridas) en Google Cloud Console. Una clave sin restricciones en un despliegue público puede sufrir abusos y cargarse a tu facturación.
+2. **Token de Cesium ion** (`CESIUM_ION_TOKEN`, opcional — para Google Photorealistic 3D Tiles en ion, imágenes Bing y terreno mundial) — usado como `Cesium.Ion.defaultAccessToken` en el cliente. Utiliza un token público **`assets:read`** con **restricciones de URL** en cualquier despliegue alojado. El plan Community tiene límites de uso y elegibilidad; aunque un token público no es un secreto, sigue pudiendo consumir la cuota de tu cuenta.
 
-> The explicit browser `define` block in `build/vite.js` controls exactly what reaches the client: only these two keys. Everything else stays server-side.
+> El bloque explícito `define` en `build/vite.js` controla exactamente qué llega al cliente: solo esas dos claves. Todo lo demás queda en el servidor.
 
-**Places and Street View never needed to be on that list** (#33): they're called from the server-side proxies in the table above, which use `GOOGLE_MAPS_SERVER_API_KEY` when it's set. Splitting it from the browser-exposed key lets each key's Google Cloud restriction actually match what it does — the browser key referrer-restricted to the APIs the client loads, the server key IP-restricted (never a referrer, since it never leaves your server) to Places + Street View Static — instead of one key that has to be either over-permissioned or broken for one of its two jobs. A single shared `GOOGLE_MAPS_API_KEY` still works if you don't split them; it just has to cover every API both sides use.
+**Places y Street View nunca necesitaron estar en esa lista** (#33): se invocan desde los proxies de servidor de la tabla anterior, que emplean `GOOGLE_MAPS_SERVER_API_KEY` cuando está configurada. Separarla de la clave expuesta al navegador permite que la restricción de cada clave en Google Cloud corresponda exactamente con su función: la clave de navegador restringida por referrer HTTP a las APIs que carga el cliente, y la clave de servidor restringida por IP (nunca por referrer, ya que jamás sale del servidor) a Places + Street View Static, evitando una única clave sobre-permisiva. Una única `GOOGLE_MAPS_API_KEY` compartida sigue funcionando si no las separas, siempre que cubra las APIs usadas por ambos lados.
 
-Never commit real keys. `.env` is gitignored; only `.env.example` (placeholder names) is tracked. On macOS `dev-fresh.sh` can read keys from the Keychain; plain Vite uses env vars or a local `.env`, and Pinokio uses its ignored app `ENVIRONMENT` file.
+Nunca subas claves reales a Git. `.env` está ignorado; solo `.env.example` (nombres de ejemplo) está versionado. En macOS `dev-fresh.sh` puede leer claves del Llavero; Vite puro usa variables de entorno o un `.env` local; Pinokio usa su archivo ignorado `ENVIRONMENT`; y Vercel usa sus Environment Variables cifradas.
 
-The official Pinokio launcher stores optional values in its ignored local
-`pinokio/ENVIRONMENT` file and Vite explicitly denies that filename. Add,
-replace, or remove those values through the in-app **POWER UP → Provider
-Settings** panel; the server restricts the file before writing and restarts the
-local app after a save. Do not submit credentials through Pinokio 8.0.40's
-native Configure form: that release targets the wrong file for this nested
-launcher layout and logs the submitted values. The ignored file is local
-plaintext, not encrypted storage. The macOS Keychain remains the stronger local
-option when launching through `./scripts/dev-fresh.sh`.
+El lanzador oficial de Pinokio guarda valores opcionales en su archivo local ignorado `pinokio/ENVIRONMENT` y Vite bloquea explícitamente servir ese archivo. Añade, reemplaza o elimina esos valores desde el panel interno **POTENCIAR → Configuración de Proveedores** (`POWER UP → Provider Settings`); el servidor restringe los permisos del archivo antes de escribir y reinicia la app local al guardar. No envíes credenciales a través del formulario nativo Configure de Pinokio 8.0.40: esa versión apunta al archivo incorrecto y registra valores en logs. El archivo ignorado sigue siendo texto plano local, no almacenamiento cifrado. El Llavero de macOS sigue siendo la opción local más robusta al iniciar mediante `./scripts/dev-fresh.sh`.
 
-### Configuring separate Google keys locally
+### Configurar claves separadas de Google localmente
 
-Terminal development uses one ignored repository-root `.env` for both
-`GOOGLE_MAPS_API_KEY` (browser) and `GOOGLE_MAPS_SERVER_API_KEY` (server).
-The tracked `.env.example` documents both without credentials. Vite injects
-only the browser key; sharing an environment file does not expose the server
-key. Provider Settings presents only the browser key as Google Maps; configure
-the optional server key manually in the environment file. Pinokio uses
-its ignored `pinokio/ENVIRONMENT` instead, with app values and blanks taking
-precedence over inherited global values. An absent server key retains the
-browser-key fallback for existing single-key setups.
+El desarrollo por terminal usa un `.env` ignorado en la raíz del repositorio tanto para `GOOGLE_MAPS_API_KEY` (navegador) como para `GOOGLE_MAPS_SERVER_API_KEY` (servidor). `.env.example` documenta ambas sin credenciales. Vite inyecta únicamente la clave de navegador; compartir archivo de entorno no expone la clave del servidor. Configuración de proveedores muestra solo la clave de navegador como Google Maps; configura la clave de servidor manualmente en el archivo de entorno (o en Vercel). Pinokio utiliza su `pinokio/ENVIRONMENT` ignorado, donde los valores propios y en blanco prevalecen sobre valores globales heredados. La ausencia de la clave de servidor conserva el respaldo con la clave de navegador para configuraciones de una sola clave.
 
-## Server-side proxy hardening
+## Endurecimiento de proxies del lado servidor
 
-The data proxies under `server/providers/` are written so the browser cannot turn the server into an open relay:
+Los proxies de datos en `server/providers/` están escritos para que el navegador no pueda convertir el servidor en un open relay:
 
-- **No arbitrary-URL fetching.** The CCTV frame proxy fetches only server-registered camera/frame URLs — clients cannot pass an upstream URL to fetch (SSRF mitigation). Other proxies target fixed upstream hosts.
-- **Live HLS is bounded and origin-pinned.** Registered HTTP(S) HLS sources use a Node puller that rejects redirects and off-origin playlist references, bounds playlists and segment bodies while streaming, and aborts timed-out or released sessions. At most two sessions retain 12 segments/24 MiB each, plus bounded download buffers. Stores are memory-only and idle sessions expire after 15 seconds. RTMP/ffmpeg execution is not enabled. Locally configured source URLs remain an operator trust boundary.
-- **Radio is not an audio relay.** `/api/radio/stations` contacts only allowlisted Radio Browser HTTPS hosts and paths, rejects redirects, rejects any hostname with a loopback/private/link-local/metadata/non-public A or AAAA result, and pins each TLS connection to a validated address. It returns normalized public HTTPS stream URLs; `/api/radio/click/:uuid` applies the same destination policy and accepts only station IDs from the current bounded catalog. The browser then connects directly to the broadcaster after an explicit playback action, so the broadcaster sees the listener's IP address. GEV never proxies, caches, records, or redistributes audio.
-- **No verbatim client headers upstream.** The CCTV media route is the one route that relays a request header (`Range`, for video seeking). It is parsed and canonicalized before it is forwarded: one `bytes=` range only, with every accepted form — explicit span, open-ended and suffix — bounded to the same 64 MiB ceiling the relay applies to a declared response body. Multi-range, malformed, inverted and non-`bytes` values are dropped and the request proceeds without a `Range`, as RFC 7233 §3.1 prescribes. Bounding the request bounds what is asked for: a response that declares no length — live streamed media, or a chunked body from an upstream that ignores the `Range` — has no ceiling. An upstream request the browser has stopped waiting for is cancelled rather than left running, whether the viewer leaves before the headers arrive or during the body.
-- **Transit fetches registered feeds only.** `/api/transit/vehicles/<id>` resolves the id against `src/data/transitFeeds.js`; the browser never supplies a URL, and a feed that is registered but disabled does not resolve at all. Redirects are followed manually and each hop is validated against the feed's own https origin before it is requested, so an off-origin or downgraded hop is refused rather than contacted. Bodies are capped at 8 MB, the protobuf is decoded server-side under entity-count and string-length ceilings, a differential feed is refused, and snapshots live 15 s in memory with no disk cache. A per-feed admission limiter and a failure cooldown ladder bound what this process can ask of any operator.
-- **Local receiver feeds are operator-configured and local-only.** `/api/local-receivers/aircraft` reads only the `aircraft.json` URLs in the server's `LOCAL_RECEIVER_FEEDS`; the browser never supplies an address. Each host must pass the shared tap address rule (`src/data/tapAddress.js`: loopback, RFC1918, `localhost`, `*.local`; no link-local, IPv6 or other names), the scheme must be http(s), the path must end in `aircraft.json`, and credentials, queries and fragments are refused. Invalid entries are logged at startup and never fetched. Reads use a 2 s timeout, refuse redirects, cap bodies at 2 MB and share one read per second; responses name each feed by band only and never carry upstream error text.
-- **Response-size caps and timeouts** on proxied responses.
-- **Sanitized errors** — internal error details are not echoed back to clients.
-- **Coalesced OAuth refresh** and cached successful responses only (OpenSky).
-- **Redacted debug logging.** The voice debug log (`.gev-logs/`, gitignored) strips API keys, bearer tokens, client secrets, and image data URLs before writing.
+- **Sin obtención de URLs arbitrarias.** El proxy de fotogramas CCTV obtiene únicamente URLs de cámaras/fotogramas registradas en el servidor — los clientes no pueden pasar una URL de origen externa (mitigación SSRF). Los demás proxies apuntan a hosts fijos preestablecidos.
+- **HLS en vivo acotado y fijado al origen.** Las fuentes HTTP(S) HLS registradas usan un descargador en Node que rechaza redirecciones y referencias a listas de reproducción fuera del origen, limita el tamaño de playlists y segmentos durante la transmisión y cancela sesiones expiradas o liberadas. Como máximo dos sesiones retienen 12 segmentos/24 MiB cada una, con búferes acotados. El almacenamiento es solo en memoria y las sesiones inactivas caducan a los 15 segundos. No hay ejecución RTMP/ffmpeg habilitada.
+- **Radio no es un repetidor de audio.** `/api/radio/stations` contacta únicamente hosts HTTPS permitidos de Radio Browser, rechaza redirecciones, rechaza nombres con resoluciones A/AAAA loopback, privadas, link-local, metadatos o no públicas, y fija cada conexión TLS a la dirección validada. Devuelve URLs HTTPS públicas normalizadas; `/api/radio/click/:uuid` aplica la misma política de destino y acepta solo IDs del catálogo actual. El navegador se conecta directamente a la emisora tras una acción explícita de reproducción, por lo que la emisora ve la IP del oyente. GEV nunca intermedia, almacena, graba ni redistribuye audio.
+- **Sin reenvío literal de cabeceras del cliente.** La ruta multimedia CCTV es la única que retransmite una cabecera de petición (`Range`, para avanzar vídeo). Se analiza y canonicaliza antes de reenviarla: un único rango `bytes=`, acotado al mismo techo de 64 MiB que el repetidor aplica a respuestas declaradas. Valores multi-rango, malformados, invertidos o distintos de `bytes` se descartan y la petición continúa sin `Range`, conforme a RFC 7233 §3.1. Si el navegador cancela la espera, la petición upstream se aborta.
+- **Transporte público consulta solo feeds registrados.** `/api/transit/vehicles/<id>` resuelve el ID contra `src/data/transitFeeds.js`; el navegador nunca suministra una URL, y un feed deshabilitado no se resuelve. Las redirecciones se siguen manualmente y cada salto se valida contra el origen HTTPS propio del feed antes de contactarlo. Los cuerpos están limitados a 8 MB, el protobuf se decodifica en el servidor bajo límites estrictos, las instantáneas duran 15 s en memoria sin caché en disco y existen limitadores por feed.
+- **Receptores locales solo configurados por el operador y locales.** `/api/local-receivers/aircraft` lee únicamente URLs `aircraft.json` en `LOCAL_RECEIVER_FEEDS` del servidor; el navegador nunca proporciona direcciones. Cada host debe pasar `src/data/tapAddress.js` (loopback, RFC1918, `localhost`, `*.local`; sin link-local, IPv6 ni otros nombres), esquema http(s), ruta acabada en `aircraft.json`, y sin credenciales, queries ni fragmentos. Lecturas con timeout de 2 s, sin redirecciones y techo de 2 MB.
+- **Límites de tamaño y timeouts** en respuestas intermediadas.
+- **Errores saneados** — no se devuelven detalles internos al cliente.
+- **Refresco OAuth unificado** y caché únicamente de respuestas exitosas (OpenSky).
+- **Registros de depuración redactados.** El log de voz (`.gev-logs/`, ignorado por Git) elimina claves API, bearer tokens, client secrets e imágenes data URL antes de escribir.
 
-## Network exposure — the operator threat model
+## Exposición en red — modelo de amenazas del operador
 
-The dev server is a **key broker**: every server-side key above is spendable by anyone who can send HTTP requests to it. That shapes the defaults:
+El servidor es un **intermediario de claves**: cada clave del lado servidor puede ser consumida por cualquiera que pueda enviar peticiones HTTP hacia él. Esto define los valores por defecto:
 
-- **Local-only by default.** `./scripts/dev-fresh.sh` (and the Vite config itself) bind to `localhost`, so only your machine can reach the server — and only local names are accepted (`allowedHosts` stays restricted, which also blunts DNS-rebinding tricks).
-- **LAN exposure is an explicit opt-in**: `HOST=0.0.0.0 ./scripts/dev-fresh.sh`. The launcher prints a prominent warning plus your LAN URL. Understand what opting in means: **every device on that network can drive the proxies and spend your OpenAI / Google / OpenSky / AISStream / TomTom / FIRMS quota** for as long as the server runs. Do this only on networks you trust.
-- **App-level throttles (opt-in):** `GEV_RATELIMIT_OPENAI_PER_MIN` and `GEV_RATELIMIT_GOOGLE_PER_MIN` cap the cost-bearing endpoints per client IP per minute (over-limit requests receive a sanitized `429`). They are **per-IP, process-local, in-memory guards** — they reset on restart and are **not billing caps**.
-- **Provider-side budgets are the real backstop.** For hard spend protection, configure limits where the money is: OpenAI platform usage limits, Google Cloud budget alerts + per-API quotas, and equivalent controls for any other keyed provider.
-- **Pinokio LAN and Cloudflare sharing are refused.** The current supported
-  Pinokio release re-reads sharing state when an app registers its Open URL and
-  logs a successful tunnel-login passcode in its own notification and terminal
-  stream. Before preflight, the launcher rewrites its app-scoped sharing controls
-  to disabled values, clears any Pinokio-global passcode from the child, and
-  pins the platform share trigger to a disabled sentinel. A stale or requested
-  sharing value is therefore discarded rather than honored, and GEV starts on
-  loopback only. Use a separately reviewed authentication proxy for remote
-  access and keep provider-side quotas as the spend backstop.
+- **Solo local por defecto (dev).** `./scripts/dev-fresh.sh` (y la propia configuración de Vite) enlazan en `localhost`, de modo que solo tu máquina alcanza el servidor y únicamente se aceptan nombres locales (`allowedHosts` restringido contra ataques de DNS rebinding).
+- **La exposición en LAN es explícita:** `HOST=0.0.0.0 ./scripts/dev-fresh.sh`. Entiende lo que implica habilitarla: **cada dispositivo en esa red puede invocar los proxies y consumir tu cuota de OpenAI / Google / OpenSky / AISStream / TomTom / FIRMS** mientras el servidor esté ejecutándose. Hazlo solo en redes de confianza.
+- **En Vercel / despliegue público:** No pongas `OPENAI_API_KEY` o claves de Google con facturación sin configurar **topes de gasto en el proveedor**, **restricciones por dominio/referrer**, **`GEV_RATELIMIT_OPENAI_PER_MIN` / `GEV_RATELIMIT_GOOGLE_PER_MIN`** y, si es uso privado, Vercel Deployment Protection. Además, `/api/setup/*` está deshabilitado en producción en Vercel.
+- **Límites a nivel de aplicación (opt-in):** `GEV_RATELIMIT_OPENAI_PER_MIN` y `GEV_RATELIMIT_GOOGLE_PER_MIN` limitan por IP cliente y minuto los endpoints con coste (las peticiones excedidas reciben un `429` saneado). En despliegues serverless o multi-proceso son **guardias en memoria por instancia**, no topes absolutos de facturación.
+- **Los presupuestos en el proveedor son el respaldo real.** Configura topes duros de gasto donde está el dinero: límites de uso en OpenAI, alertas de presupuesto + cuotas por API en Google Cloud y controles equivalentes en cualquier proveedor con clave.
+- **Compartición LAN y Cloudflare de Pinokio deshabilitada.** El lanzador local reescribe los controles de compartición a valores deshabilitados para arrancar únicamente en loopback. Emplea un proxy autenticado revisado por separado para acceso remoto.
 
-## Scope & expectations
+## Alcance y expectativas
 
-- The Vite server is a **development/preview** server. If you expose it beyond localhost, put it behind your own auth/proxy and review the bindings (see the threat model above).
-- All data shown is from **public** sources. See [DATA_SOURCES.md](DATA_SOURCES.md). Respect each provider's terms and rate limits.
-- The voice agent receives feed-sourced text (place names, callsigns) as scene context. It is instructed to act only via a fixed set of app-control tools and not to execute arbitrary instructions found in data, but treat model output as untrusted and keep the tool surface limited.
+- El servidor Vite está pensado para **desarrollo/vista previa**; para exposición pública serverless usa el adaptador incluido para Vercel con protección de cuotas adecuada.
+- Todos los datos mostrados proceden de fuentes **públicas**. Consulta [DATA_SOURCES.md](DATA_SOURCES.md). Respeta los términos y límites de cada proveedor.
+- El agente de voz recibe texto procedente de los feeds (nombres de lugares, indicativos) como contexto de escena. Está instruido para actuar solo mediante un conjunto fijo de herramientas de control de la app y no ejecutar instrucciones arbitrarias halladas en datos, pero trata la salida del modelo como no confiable y mantén acotada la superficie de herramientas.
 
-## Responsible use
+## Uso responsable
 
-This is an interface for signals that are **already public**. Use it accordingly: respect privacy, follow data providers' terms, and don't represent public-data inference as authoritative intelligence.
+Esta es una interfaz para señales que **ya son públicas**. Úsala con criterio: respeta la privacidad, cumple los términos de los proveedores de datos y no presentes inferencias basadas en datos públicos como inteligencia oficial autorizada.

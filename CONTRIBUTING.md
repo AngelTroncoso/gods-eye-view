@@ -1,135 +1,92 @@
-# Contributing to God's Eye View
+# Contribuir a God's Eye View
 
-Thanks for being here. God's Eye View is an open foundation for live spatial intelligence in the browser, and it gets better when more people run it, break it, and extend it.
+Gracias por estar aquí. God's Eye View es una base abierta de inteligencia espacial en tiempo real en el navegador, y mejora cada vez que más personas la ejecutan, la ponen a prueba y la amplían.
 
-## Getting set up
+## Configuración del entorno
 
-Use Node.js 24.14.x or 26.x (also enforced by `package.json`).
+Usa Node.js **24.14.x** o **26.x** (validado en `package.json`).
 
 ```bash
-git clone https://github.com/bilawalsidhu/gods-eye-view.git
+git clone https://github.com/AngelTroncoso/gods-eye-view.git
 cd gods-eye-view
 nvm install 24.14.0
 nvm use 24.14.0
 npm install
 npm run doctor
-./scripts/dev-fresh.sh        # or: npm run dev (keys are optional)
+./scripts/dev-fresh.sh        # o bien: npm run dev (las claves son opcionales)
 ```
 
-No key is required to start: the app boots on keyless Esri World Imagery with
-keyless terrain, and OSM takes over automatically if Esri is unreachable.
-Google Maps provides direct photorealistic 3D and place search; Cesium ion
-provides ion-hosted Google 3D plus optional Bing/world-terrain stacks.
-On macOS the launcher pulls optional keys from
-the Keychain; on any platform you can pass them as env vars or use a `.env`.
-People who only want to run the app can instead install the repository directly
-through Pinokio; the terminal path above remains the contributor path.
+No se requiere ninguna clave para arrancar: la aplicación inicia con Esri World Imagery sin clave y terreno sin clave, y OSM toma el relevo automáticamente si Esri no responde. Google Maps ofrece 3D fotorrealista directo y búsqueda de lugares; Cesium ion ofrece Google 3D alojado en ion además de pilas opcionales de Bing y terreno mundial. En macOS el lanzador toma las claves opcionales desde el Llavero (Keychain); en cualquier plataforma puedes pasarlas como variables de entorno o en un archivo `.env`. Quienes solo quieran ejecutar la aplicación pueden instalar el repositorio directamente mediante Pinokio o desplegarlo en Vercel; la ruta por terminal anterior sigue siendo el flujo para colaboradores.
 
-Open `http://localhost:4173`. Before sending a PR run `npm run build`, `npm test`, and `npm run test:track` (dev server must be up) — **all three must stay green.**
+Abre `http://localhost:4173`. Antes de enviar un PR ejecuta `npm run build`, `npm test` y `npm run test:track` (con el servidor de desarrollo levantado) — **los tres deben permanecer en verde.**
 
-## Checking a built app locally
+## Verificar la app compilada localmente
 
-Run `npm run build` followed by `npm run preview`. Preview serves the built
-frontend and local data-provider APIs. Keep optional server credentials in the
-ignored `.env`; browser keys are embedded during the build, so rebuild after
-changing them. Provider Settings and `/api/setup/*` are development-only: edit
-configuration through the development app or environment file. Unknown API
-paths return JSON 404 responses. Vite preview is for checking a local build;
-it is not a production server.
+Ejecuta `npm run build` seguido de `npm run preview`. Preview sirve el frontend compilado y las APIs locales de proveedores de datos. Mantén las credenciales opcionales de servidor en el archivo `.env` ignorado por Git; las claves de navegador se incrustan durante la compilación, por lo que debes recompilar tras modificarlas. Configuración de proveedores y `/api/setup/*` son exclusivos del entorno de desarrollo: edita la configuración desde la app en desarrollo o el archivo de entorno. Las rutas API desconocidas devuelven respuestas JSON 404. Vite preview sirve para comprobar una compilación local, no es un servidor de producción (para producción en nube, consulta [docs/VERCEL.md](docs/VERCEL.md)).
 
-## Feature regression gates
+## Puertas de regresión por funcionalidad (Feature gates)
 
-Those three are the baseline, not the whole story. Most features also have a
-dedicated headless gate under `scripts/qa-*.mjs` that drives the real app and
-asserts that feature's contract. **Run the gate covering whatever you touched**,
-and say which one you ran in the PR.
+Esas tres comprobaciones son la base, no toda la historia. La mayoría de las funcionalidades cuentan con una puerta headless dedicada en `scripts/qa-*.mjs` que opera la app real y verifica su contrato. **Ejecuta la puerta que cubra lo que hayas modificado** e indica en el PR cuál ejecutaste.
 
-Feature gates and a few supporting modules live under the same filename pattern:
+Las puertas de funcionalidad y algunos módulos de soporte comparten el mismo patrón de nombre de archivo:
 
 ```bash
-ls scripts/qa-*.mjs            # gates and their supporting modules
-head -40 scripts/qa-radio.mjs  # what this runnable gate proves and how to run it
+ls scripts/qa-*.mjs            # puertas QA y sus módulos auxiliares
+head -40 scripts/qa-radio.mjs  # qué valida esta puerta y cómo ejecutarla
 ```
 
-Runnable gate entrypoints document what they assert and how to invoke them.
-Most need a dev server; some also need a specific provider key or port. Follow
-the entrypoint's header rather than assuming every matching file accepts the
-same arguments. Only a couple (`qa:map-source-tray`, `qa:transit`) have an
-`npm run` alias.
+Cada entrypoint ejecutable documenta qué afirma y cómo invocarlo. La mayoría requiere un servidor de desarrollo activo; algunos también necesitan una clave de proveedor o un puerto concreto. Sigue las instrucciones de la cabecera del entrypoint en lugar de asumir que todos aceptan los mismos argumentos. Solo un par (`qa:map-source-tray`, `qa:transit`) tienen un alias en `npm run`.
 
-If you aren't sure which gate covers your change, search `docs/CURRENT-STATE.md`
-for the feature: it names the gate for many of them, and it's the authoritative
-runtime reference either way. `scripts/qa-l9-matrix.mjs` aggregates the broader
-release-candidate checks and selected harnesses; it does not replace the focused
-gate for the feature you changed.
+Si no estás seguro de qué puerta cubre tu cambio, busca la funcionalidad en `docs/CURRENT-STATE.md`: allí se indica la puerta de muchas de ellas y, en cualquier caso, es la referencia autorizada del runtime. `scripts/qa-l9-matrix.mjs` agrupa comprobaciones más amplias de release candidate; no sustituye a la puerta específica de la funcionalidad que cambiaste.
 
-> **CI does not cover this for you.** The workflow runs the setup policy
-> checks, the formatting and package-boundary checks, the unit suite and the
-> production build, plus a Windows onboarding job. It runs neither
-> `npm run test:track` nor any `qa-*.mjs` gate — both need a live dev server
-> and a browser. Include the applicable local run in your PR's validation
-> evidence.
+> **CI no cubre esto por ti.** El flujo de GitHub Actions ejecuta comprobaciones de políticas de configuración, formato, límites de paquetes, pruebas unitarias y build de producción, además de un job de incorporación en Windows. No ejecuta `npm run test:track` ni ninguna puerta `qa-*.mjs` — ambos requieren un servidor de desarrollo vivo y navegador. Incluye la ejecución local aplicable como evidencia en tu PR.
 
-## Good first contributions
+## Buenas primeras contribuciones
 
-The highest-leverage places to jump in:
+Los puntos con mayor impacto para empezar:
 
-- **🌆 Add a CCTV source pack.** Austin is the reference camera source. Adding another city means a clean public camera catalog with coordinates, attribution, and server-registered frame URLs (the proxy only fetches registered URLs — never client-supplied ones, see [SECURITY.md](SECURITY.md)). City packs are the best first lane.
-- **🛰️ Add or improve a data layer.** Layer factories live in `src/layers/<family>/`, with source, record, controller and renderer owners implementing the layer interface (`init/enable/disable/update/destroy/getStats`, optional `getDetectableObjects`/`getStats`). Use an existing layer as a template.
-- **🎙️ Extend voice control.** Voice arguments are defined in `src/voice/actionSchemas.js`, with server-side descriptions in `server/providers/openai/tools.js` and client-side execution in `src/voice/gevActions.js`. Keep the tool surface tight and the responses honest (confirm only what actually happened).
-- **🎨 Add a visual style.** Styles are GLSL post-process shaders in `src/styles/`.
-- **🐛 Fix bugs / improve the first-run experience.** See [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
+- **🌆 Añadir un paquete de fuentes CCTV.** Austin es la fuente de referencia para cámaras. Añadir otra ciudad implica aportar un catálogo limpio de cámaras públicas con coordenadas, atribución y URLs de fotogramas registradas en el servidor (el proxy solo consulta URLs registradas, nunca URLs enviadas por el cliente; consulta [SECURITY.md](SECURITY.md)). Los paquetes de ciudades son la mejor vía de entrada.
+- **🛰️ Añadir o mejorar una capa de datos.** Las factorías de capas viven en `src/layers/<familia>/`, con responsables de origen (`source`), registro (`record`), controlador (`controller`) y renderizador (`renderer`) implementando la interfaz de capa (`init/enable/disable/update/destroy/getStats`, y opcionalmente `getDetectableObjects`). Usa una capa existente como plantilla.
+- **🎙️ Ampliar el control por voz.** Los argumentos de voz se definen en `src/voice/actionSchemas.js`, con descripciones del lado servidor en `server/providers/openai/tools.js` y ejecución en cliente en `src/voice/gevActions.js`. Mantén la superficie de herramientas acotada y las respuestas honestas (confirma solo lo que ocurrió realmente).
+- **🎨 Añadir un estilo visual.** Los estilos son shaders GLSL de posprocesado en `src/styles/`.
+- **🐛 Corregir errores / mejorar la experiencia inicial.** Consulta [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
 
-## Architecture in one minute
+## Arquitectura en un minuto
 
-- **No framework.** Vanilla JS + [CesiumJS](https://cesium.com/platform/cesiumjs/) + [Vite](https://vitejs.dev/).
-- **Assembly lives in `src/app/`; standalone defaults live in `src/standalone/`.** UI controllers live in `src/ui/`, layer factories in `src/layers/`, portable sources in `src/sources/`, and application operations in `src/services/`. Existing `src/ui.js` and `src/data/<layer>.js` entries retain compatibility; new code belongs with its focused owner.
-- Sources acquire records; renderers own Cesium resources. Import `gods-eye-view/layers/<family>/source` when only a source factory is needed. Common voice controls consume the session interface; protocol adapters own connection details.
-- **Secrets stay server-side.** Anything needing a private key goes through a local proxy under `server/providers/`. The browser only ever sees the Google Maps key (which you restrict) and ephemeral tokens.
-- `docs/CURRENT-STATE.md` is the authoritative runtime reference — read it first.
+- **Sin framework.** JavaScript Vanilla + [CesiumJS](https://cesium.com/platform/cesiumjs/) + [Vite](https://vitejs.dev/).
+- **El ensamblaje vive en `src/app/`; la app standalone (incluyendo la localización en español `i18nEs.js` y el adaptador Vercel) en `src/standalone/`.** Los controladores UI viven en `src/ui/`, las factorías de capas en `src/layers/`, las fuentes portables en `src/sources/` y las operaciones de aplicación en `src/services/`. Los puntos históricos `src/ui.js` y `src/data/<capa>.js` mantienen compatibilidad; el código nuevo pertenece a su propietario especializado.
+- Los `sources` adquieren registros; los `renderers` gestionan recursos de Cesium. Importa `gods-eye-view/layers/<familia>/source` cuando solo necesites la factoría de fuente. Los controles comunes de voz consumen la interfaz de sesión; los adaptadores de protocolo encapsulan los detalles de conexión.
+- **Los secretos permanecen en el servidor.** Todo lo que requiera una clave privada pasa por un proxy local/serverless en `server/providers/`. El navegador únicamente ve la clave de Google Maps (que debes restringir) o el token público de Cesium ion y tokens efímeros de sesión.
+- `docs/CURRENT-STATE.md` es la referencia autorizada del runtime — léela primero.
 
-## Coding style
+## Estilo de código
 
-- ES modules, **2-space indent, single quotes, semicolons.**
-- JSDoc on exported/public functions.
-- Match the surrounding code — comment density, naming, and idiom.
-- Prefer small, reviewable commits. Conventional-commit-style prefixes (`feat:`, `fix:`, `perf:`, `docs:`) are appreciated but not required.
+- Módulos ES, **indentación de 2 espacios, comillas simples, punto y coma.**
+- JSDoc en funciones públicas o exportadas.
+- Mantén coherencia con el código circundante en densidad de comentarios, nomenclatura e idiomas.
+- Prefiere commits pequeños y revisables. Se agradecen prefijos tipo Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`), aunque no son obligatorios.
 
-## Formatting and reusable components
+## Formateo y componentes reutilizables
 
-Run `npm run format` before submitting changes, then `npm run format:check`
-and `npm run check:boundaries`. Runtime JavaScript under the owned roots in
-`scripts/format-runtime.json` is discovered automatically, including new files.
-Tests and other adopted files remain listed in `scripts/format-scope.json`.
-Git-ignored files and `.prettierignore` exclusions are not automatically adopted.
-Keep mechanical formatting separate from behavioral edits. CI checks formatting
-and package boundaries on Linux and Windows.
+Ejecuta `npm run format` antes de enviar cambios, seguido de `npm run format:check` y `npm run check:boundaries`. El JavaScript de runtime bajo las raíces registradas en `scripts/format-runtime.json` se descubre automáticamente, incluyendo archivos nuevos. Las pruebas y demás archivos adoptados figuran en `scripts/format-scope.json`. Los archivos ignorados por Git y las exclusiones de `.prettierignore` no se adoptan automáticamente. Mantén el formateo mecánico separado de los cambios de comportamiento. CI verifica formato y límites de paquete tanto en Linux como en Windows.
 
-Reusable package exports own their state and receive application operations
-through explicit callbacks. They must not import the standalone bootstrap or
-local Node services. Update `scripts/package-boundaries.json` and consumer tests
-when adding an export or expanding a component. See
-[formatting and component boundaries](docs/CODE-BOUNDARIES.md) for the current
-ownership and adoption process.
+Los exports reutilizables del paquete gestionan su propio estado y reciben operaciones de la aplicación mediante callbacks explícitos. No deben importar el arranque standalone ni servicios locales de Node. Actualiza `scripts/package-boundaries.json` y las pruebas consumidoras cuando agregues un export o amplíes un componente. Consulta [límites de formato y componentes](docs/CODE-BOUNDARIES.md) para ver el proceso vigente de propiedad y adopción.
 
-## Pull requests
+## Pull Requests
 
-1. Branch off `main`.
-2. Keep `npm run build`, `npm test`, and `npm run test:track` green and avoid new console errors, plus the [feature gate](#feature-regression-gates) for the area you touched.
-3. If you change runtime behavior, update `docs/CURRENT-STATE.md` and `CHANGELOG.md` in the same PR.
-4. If you add or change a data source, update [DATA_SOURCES.md](DATA_SOURCES.md) with its license and attribution. **Don't add data you don't have the right to redistribute** — fetch it at runtime instead.
-5. Describe what you changed and how you verified it (screenshots welcome for anything visual).
+1. Crea una rama desde `main`.
+2. Mantén `npm run build`, `npm test` y `npm run test:track` en verde evitando nuevos errores de consola, además de la [puerta de funcionalidad](#puertas-de-regresión-por-funcionalidad-feature-gates) del área modificada.
+3. Si cambias comportamiento en tiempo de ejecución, actualiza `docs/CURRENT-STATE.md` y `CHANGELOG.md` en el mismo PR.
+4. Si añades o cambias una fuente de datos, actualiza [DATA_SOURCES.md](DATA_SOURCES.md) con su licencia y atribución. **No añadas datos que no tengas derecho a redistribuir** — consúltalos en tiempo de ejecución.
+5. Describe qué cambiaste y cómo lo verificaste (las capturas de pantalla son bienvenidas en cambios visuales).
 
-## Maintainers
+## Mantenedores
 
-God's Eye View is maintained by [Bilawal Sidhu](https://github.com/bilawalsidhu)
-and [Sameh Khamis](https://github.com/samehkhamis) at
-[Halfpixel](https://halfpixel.ai). Either maintainer can review and merge
-contributions.
+God's Eye View es mantenido originalmente por [Bilawal Sidhu](https://github.com/bilawalsidhu) y [Sameh Khamis](https://github.com/samehkhamis) en [Halfpixel](https://halfpixel.ai). Cualquiera de los mantenedores puede revisar y fusionar contribuciones en el proyecto upstream.
 
-## Ground rules
+## Reglas básicas
 
-- This is a tool for **public** data. Don't add scraping of sources whose terms forbid it, private/paywalled datasets, or anything that misrepresents public-data inference as authoritative intelligence.
-- Be decent to each other. Assume good faith, keep it constructive.
+- Esta es una herramienta para datos **públicos**. No añadas scraping de fuentes cuyos términos lo prohíban, conjuntos de datos privados/de pago ni nada que presente inferencias sobre datos públicos como inteligencia oficial autorizada.
+- Trátense con respeto. Asume buena fe y mantén las aportaciones constructivas.
 
-By contributing, you agree your contributions are licensed under the project's [MIT License](LICENSE).
+Al contribuir, aceptas que tus aportaciones queden licenciadas bajo la [Licencia MIT](LICENSE) del proyecto.

@@ -54,6 +54,7 @@ export const HUD_SUMMARY_INSTRUCTIONS = [
   'If any enabled layer is not nominal, the five words MUST include that feedState token (STALE, DEGRADED, FALLBACK, LOADING, or UNAVAILABLE) and must not present the view as live.',
   'Do not infer from coordinates or invent a place or feed state.',
   'Output exactly five words with no title, punctuation, markdown, or introductory phrase.',
+  'Write the five-word summary in natural Spanish (keeping any required non-nominal feedState token uppercase if applicable).',
 ].join(' ');
 
 /**

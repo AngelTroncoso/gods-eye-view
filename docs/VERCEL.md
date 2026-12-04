@@ -1,22 +1,22 @@
-# Deploying God's Eye View on Vercel
+# Desplegar God's Eye View en Vercel
 
-God's Eye View runs on Vercel out of the box with **zero API keys required** for the baseline globe (Esri World Imagery + keyless terrain + OSM fallback, flights, military traffic, satellites, earthquakes, CCTV, ALPR, radio, transit, bikeshare, OSRM directions, launches, wind, weather, and cyclones).
+God's Eye View funciona en Vercel desde el primer momento con **cero claves API requeridas** para el globo base (imágenes satelitales Esri World Imagery + terreno sin clave + respaldo OSM, vuelos, tráfico militar, satélites, terremotos, cámaras CCTV, ALPR, radio, transporte público, bicicletas compartidas, rutas OSRM, lanzamientos espaciales, viento, clima observado y ciclones), y arranca directamente con la interfaz **100 % en español**.
 
-## How the Vercel architecture works
+## Cómo funciona la arquitectura en Vercel
 
-- **Static frontend (`dist/`):** Built by `npm run build` (`vite build`), serving the CesiumJS globe, 3D aircraft models, bundled datasets, and event packs.
-- **Serverless API proxy (`api/dispatch.js` & `api/wind-dispatch.js`):**
-  - Uses only **2 Vercel Serverless Functions** (compatible with both **Hobby Free** and **Pro** plans).
-  - `api/dispatch.js` mounts the Connect-compatible data provider middlewares (`server/providers/serverless-core.js`), `/api/health`, and the `/api` 404 fallback — deliberately excluding dev-only `/api/setup/*` (`Provider Settings`).
-  - `api/wind-dispatch.js` isolates `/api/wind` and the ~40 MB `@meri-imperiumi/eccodes-wasm` GRIB2 decoder so all other API routes keep fast cold starts.
-  - Ephemeral disk caches (`.gev-cache`) and voice debug logs (`.gev-logs`) automatically route to `os.tmpdir()` (`/tmp`) when `VERCEL=1`, or `GEV_CACHE_DIR` / `GEV_LOG_DIR` if overridden.
-  - Rate limiting (`GEV_RATELIMIT_OPENAI_PER_MIN`, `GEV_RATELIMIT_GOOGLE_PER_MIN`) reads Vercel's edge-verified `x-vercel-forwarded-for` / `x-real-ip` headers so per-visitor limits work behind the Vercel proxy.
+- **Frontend estático (`dist/`):** Generado con `npm run build` (`vite build`), sirviendo el globo CesiumJS, modelos 3D de aeronaves, conjuntos de datos locales y paquetes de eventos.
+- **Proxy API serverless (`api/dispatch.js` y `api/wind-dispatch.js`):**
+  - Utiliza únicamente **2 Funciones Serverless de Vercel** (compatible tanto con el plan **Hobby gratuito** como con **Pro**).
+  - `api/dispatch.js` monta los middlewares de proveedores de datos compatibles con Connect (`server/providers/serverless-core.js`), `/api/health` y la respuesta 404 para `/api/*`, excluyendo deliberadamente las rutas exclusivas de desarrollo `/api/setup/*` (`Configuración de proveedores`).
+  - `api/wind-dispatch.js` aísla `/api/wind` y el decodificador GRIB2 `@meri-imperiumi/eccodes-wasm` (~40 MB) para que el resto de las rutas API mantengan arranques en frío rápidos.
+  - Las cachés efímeras en disco (`.gev-cache`) y los registros de depuración de voz (`.gev-logs`) se redirigen automáticamente a `os.tmpdir()` (`/tmp`) cuando `VERCEL=1`, o a `GEV_CACHE_DIR` / `GEV_LOG_DIR` si se especifican manualmente.
+  - El límite de tasa (`GEV_RATELIMIT_OPENAI_PER_MIN`, `GEV_RATELIMIT_GOOGLE_PER_MIN`) lee las cabeceras verificadas por el edge de Vercel (`x-vercel-forwarded-for` / `x-real-ip`) para aplicar límites por visitante detrás del proxy de Vercel.
 
-## 1. Deploy via CLI or GitHub
+## 1. Desplegar mediante CLI o GitHub
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAngelTroncoso%2Fgods-eye-view)
 
-Or with Vercel CLI:
+O usando Vercel CLI:
 
 ```bash
 npm ci
@@ -24,35 +24,35 @@ npx vercel
 npx vercel --prod
 ```
 
-Recommended Vercel Project Settings:
-- **Node.js Version:** `24.x` (matches CI and `package.json` `engines`).
-- **Framework Preset:** `Vite` (detected automatically via `vercel.json`).
+Configuración recomendada en el proyecto de Vercel:
+- **Versión de Node.js:** `24.x` (coincide con CI y `engines` en `package.json`).
+- **Framework Preset:** `Vite` (detectado automáticamente mediante `vercel.json`).
 
-## 2. Optional Environment Variables on Vercel
+## 2. Variables de entorno opcionales en Vercel
 
-Add any optional keys in **Vercel Project → Settings → Environment Variables**:
+Agrega cualquier clave opcional en **Vercel Project → Settings → Environment Variables**:
 
-| Variable | Scope | Notes |
+| Variable | Ámbito | Notas |
 | --- | --- | --- |
-| `CESIUM_ION_TOKEN` | Build + Runtime | Free `assets:read` token for ion-hosted Google 3D Tiles & World Terrain. **Restrict allowed URLs** to your Vercel domain. Requires a redeploy after changing. |
-| `GOOGLE_MAPS_API_KEY` | Build + Runtime | Browser-exposed Map Tiles / Geocoding key. **Restrict HTTP referrers** to `https://your-app.vercel.app/*` and set Google Cloud billing alerts. Requires a redeploy after changing. |
-| `GOOGLE_MAPS_SERVER_API_KEY` | Runtime only | Optional IP/API-restricted Google key used server-side for Places & Street View fallback. |
-| `OPENAI_API_KEY` | Runtime only | Enables `GEV MIC` Realtime voice control and HUD AI summaries. **Strongly recommended:** set `GEV_RATELIMIT_OPENAI_PER_MIN=30` and OpenAI platform usage limits on public deployments. |
-| `AISSTREAM_API_KEY` | Runtime only | Enables live global AIS vessel snapshots via bounded burst collection per refresh window. |
-| `FIRMS_MAP_KEY` | Runtime only | Enables NASA FIRMS 24h active fire detections. |
-| `TOMTOM_API_KEY` | Runtime only | Enables live TomTom traffic flow speeds & congestion coloring (`TOMTOM_DAILY_TILE_BUDGET` defaults to `6000`). |
-| `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | Runtime only | Higher OpenSky polling credits (falls back to anonymous + `adsb.lol` automatically when unset or rate-limited). |
-| `LL2_API_TOKEN` | Runtime only | Higher Launch Library 2 quota. |
-| `GEV_RATELIMIT_OPENAI_PER_MIN` | Runtime only | Per-IP requests/min guard on `/api/realtime/token` & `/api/openai/hud-summary` (recommended: `10`–`30` on public Vercel apps). |
-| `GEV_RATELIMIT_GOOGLE_PER_MIN` | Runtime only | Per-IP requests/min guard on `/api/google/*` (recommended: `30`–`60` on public Vercel apps). |
+| `CESIUM_ION_TOKEN` | Build + Runtime | Token gratuito `assets:read` para Google 3D Tiles alojados en ion y terreno mundial. **Restringe las URLs permitidas** a tu dominio de Vercel. Requiere redesplegar tras cambiarla. |
+| `GOOGLE_MAPS_API_KEY` | Build + Runtime | Clave de Map Tiles / Geocoding expuesta al navegador. **Restringe los referrers HTTP** a `https://tu-app.vercel.app/*` y configura alertas de facturación en Google Cloud. Requiere redesplegar tras cambiarla. |
+| `GOOGLE_MAPS_SERVER_API_KEY` | Solo Runtime | Clave opcional de Google restringida por IP/API usada en el servidor para Places y el respaldo de Street View. |
+| `OPENAI_API_KEY` | Solo Runtime | Activa el control por voz en tiempo real (`GEV MIC`) en español y los resúmenes IA en español del HUD. **Muy recomendable:** configura `GEV_RATELIMIT_OPENAI_PER_MIN=30` y topes de uso en la plataforma de OpenAI en despliegues públicos. |
+| `AISSTREAM_API_KEY` | Solo Runtime | Activa instantáneas globales en vivo de embarcaciones AIS mediante ráfagas acotadas en cada ventana de actualización. |
+| `FIRMS_MAP_KEY` | Solo Runtime | Activa detecciones de incendios activos de las últimas 24 h desde NASA FIRMS. |
+| `TOMTOM_API_KEY` | Solo Runtime | Activa velocidades reales de tráfico de TomTom y colores de congestión (`TOMTOM_DAILY_TILE_BUDGET` usa `6000` por defecto). |
+| `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | Solo Runtime | Mayores créditos de consulta para OpenSky (vuelve automáticamente al modo anónimo + `adsb.lol` si no están definidos o si se alcanza el límite). |
+| `LL2_API_TOKEN` | Solo Runtime | Mayor cuota de consultas en Launch Library 2. |
+| `GEV_RATELIMIT_OPENAI_PER_MIN` | Solo Runtime | Límite por IP (peticiones/min) para `/api/realtime/token` y `/api/openai/hud-summary` (recomendado: `10`–`30` en apps públicas en Vercel). |
+| `GEV_RATELIMIT_GOOGLE_PER_MIN` | Solo Runtime | Límite por IP (peticiones/min) para `/api/google/*` (recomendado: `30`–`60` en apps públicas en Vercel). |
 
 > [!WARNING]
-> Because a public Vercel URL is reachable from the internet, **never deploy `OPENAI_API_KEY` or metered `GOOGLE_MAPS_API_KEY` without provider-side spending caps, URL referrer restrictions, and `GEV_RATELIMIT_*` throttles** (or Vercel Deployment Protection / Authentication). See [SECURITY.md](../SECURITY.md).
+> Dado que una URL pública de Vercel es accesible desde internet, **nunca despliegues `OPENAI_API_KEY` o `GOOGLE_MAPS_API_KEY` con facturación sin topes de gasto en el proveedor, restricciones por referrer HTTP y límites `GEV_RATELIMIT_*`** (o Vercel Deployment Protection / Authentication). Consulta [SECURITY.md](../SECURITY.md).
 
-## 3. Health Check
+## 3. Verificación de estado (Health Check)
 
-After deploying, verify the deployment and see which capabilities are active (boolean presence only, never secrets):
+Después de desplegar, verifica la instancia y comprueba qué capacidades están activas (solo presencia booleana, nunca secretos):
 
 ```text
-GET https://your-deployment.vercel.app/api/health
+GET https://tu-despliegue.vercel.app/api/health
 ```
